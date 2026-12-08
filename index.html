@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteador de Times</title>
+    <!-- Biblioteca para gerar o PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Biblioteca para ler Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Biblioteca para ler PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: linear-gradient(145deg, #f2f7f9 0%, #e6eef2 100%);
+            min-height: 100vh;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 40px -15px rgba(0,20,30,0.3);
+            padding: 2rem;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        h1 {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 2rem;
+            color: #0a2e3b;
+            letter-spacing: -0.5px;
+            margin-bottom: 0.25rem;
+        }
+        h1 span {
+            background: #0a2e3b;
+            color: #fff;
+            font-size: 1.2rem;
+            padding: 0.2rem 0.8rem;
+            border-radius: 40px;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        .subhead {
+            color: #2c5a6b;
+            font-weight: 500;
+            margin-bottom: 1.8rem;
+            border-left: 5px solid #5aa9c4;
+            padding-left: 1rem;
+            background: #d9e9f0a0;
+            border-radius: 0 20px 20px 0;
+            width: fit-content;
+            padding: 0.6rem 1.2rem;
+            font-size: 0.95rem;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1.2rem 2rem;
+            margin-bottom: 2rem;
+            background: #ffffffb0;
+            padding: 1.2rem 1.8rem;
+            border-radius: 60px;
+            box-shadow: 0 6px 16px #b0c9d4a0;
+            backdrop-filter: blur(4px);
+        }
+        .team-options {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+        }
+        .team-options label {
+            font-weight: 600;
+            color: #0a2e3b;
+            margin-right: 0.3rem;
+        }
+        .team-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .team-btn {
+            background: white;
+            border: 2px solid #b8d3df;
+            color: #1b4b5e;
+            font-weight: 700;
+            width: 3rem;
+            height: 3rem;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 1.3rem;
+            transition: 0.2s;
+            box-shadow: 0 4px 6px #cbdae2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .team-btn:hover {
+            background: #d9ecf5;
+            border-color: #5aa9c4;
+            transform: scale(1.03);
+        }
+        .team-btn.active {
+            background: #1b6b86;
+            border-color: #1b6b86;
+            color: white;
+            box-shadow: 0 6px 12px #1b6b8650;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-left: auto;
+            flex-wrap: wrap;
+        }
+        .primary, .secondary, .pdf-btn, .toggle-btn, .resort-btn, .upload-btn, .template-btn {
+            border: none;
+            padding: 0.9rem 1.5rem;
+            font-weight: 700;
+            border-radius: 60px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 10px 18px -8px #00000030;
+            letter-spacing: 0.2px;
+        }
+        .primary { background: #0f4357; color: white; }
+        .primary:hover { background: #0b3343; transform: translateY(-2px); box-shadow: 0 14px 22px -8px #0f4357a0; }
+        .secondary { background: #e7f0f5; color: #0f4357; border: 1px solid #b8d3df; }
+        .secondary:hover { background: #d0e4ee; transform: translateY(-1px); }
+        .pdf-btn { background: #b33939; color: white; }
+        .pdf-btn:hover { background: #8c2a2a; transform: translateY(-2px); box-shadow: 0 14px 22px -8px #b33939a0; }
+        .toggle-btn { background: #5aa9c4; color: white; margin-left: 1rem; padding: 0.5rem 1rem; font-size: 0.85rem; }
+        .toggle-btn:hover { background: #3f8aa3; transform: translateY(-1px); }
+        .resort-btn { background: #e68a2e; color: white; }
+        .resort-btn:hover { background: #c47620; transform: translateY(-2px); box-shadow: 0 14px 22px -8px #e68a2ea0; }
+        .upload-btn { background: #2e7d5e; color: white; }
+        .upload-btn:hover { background: #246349; transform: translateY(-2px); box-shadow: 0 14px 22px -8px #2e7d5ea0; }
+        .template-btn { background: #6a4c93; color: white; padding: 0.6rem 1.1rem; font-size: 0.85rem; }
+        .template-btn:hover { background: #553a78; transform: translateY(-1px); }
+        .upload-btn:disabled, .primary:disabled, .resort-btn:disabled, .pdf-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* Upload area */
+        .upload-area {
+            background: #ffffffb0;
+            border: 2px dashed #89c2d9;
+            border-radius: 28px;
+            padding: 1.5rem 2rem;
+            margin-bottom: 1.8rem;
+        }
+        .upload-area.dragover {
+            background: #d9ecf5;
+            border-color: #1b6b86;
+        }
+        .upload-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1rem 2rem;
+        }
+        .upload-info {
+            flex: 1;
+            min-width: 200px;
+            color: #2c5a6b;
+            font-size: 0.9rem;
+        }
+        .upload-info strong { color: #0a2e3b; }
+        .upload-info .hint { font-size: 0.78rem; color: #4a6b78; display: block; margin-top: 0.2rem; }
+        .upload-status {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1a6b3b;
+            margin-top: 0.3rem;
+        }
+        .upload-status.error { color: #b33939; }
+        .upload-status.loading { color: #e68a2e; }
+
+        /* Exemplo de planilha */
+        .example-block {
+            margin-top: 1.2rem;
+            background: #ffffff;
+            border-radius: 20px;
+            border: 1px solid #d3e3ec;
+            overflow: hidden;
+        }
+        .example-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.8rem 1.2rem;
+            background: #eef5f9;
+            border-bottom: 1px solid #d3e3ec;
+            flex-wrap: wrap;
+        }
+        .example-header h4 {
+            font-size: 0.95rem;
+            color: #0f4357;
+            font-weight: 700;
+        }
+        .example-table-wrap {
+            overflow-x: auto;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+        .example-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            white-space: nowrap;
+        }
+        .example-table th, .example-table td {
+            padding: 0.4rem 0.6rem;
+            border-bottom: 1px solid #e2edf2;
+            text-align: center;
+        }
+        .example-table th {
+            background: #f5fafc;
+            color: #103f52;
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        .example-table td:first-child, .example-table th:first-child {
+            text-align: left;
+            font-weight: 600;
+            color: #0b2c38;
+            position: sticky;
+            left: 0;
+            background: #ffffff;
+        }
+        .example-table tr:nth-child(even) td { background: #fafdfe; }
+        .example-table tr:nth-child(even) td:first-child { background: #fafdfe; }
+        .overall-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: white;
+            background: #1b6b86;
+            box-shadow: 0 2px 4px #00000030;
+        }
+
+        .player-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 0.75rem;
+            margin: 1.8rem 0 2rem 0;
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 1rem 1.2rem;
+            border-radius: 28px;
+            background: #eef5f9b0;
+            box-shadow: inset 0 2px 8px #b7cdd8;
+        }
+        .player-card {
+            background: white;
+            border-radius: 22px;
+            padding: 0.6rem 0.9rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.7rem;
+            box-shadow: 0 3px 8px #b7cdd8a0;
+            border: 1px solid #cfe0e9;
+            transition: 0.1s;
+            cursor: pointer;
+            user-select: none;
+        }
+        .player-card:hover { background: #f6fdff; border-color: #89c2d9; }
+        .player-card input[type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: #0f4357; cursor: pointer; flex-shrink: 0; margin-top: 0.15rem; }
+        .player-info { display: flex; flex-direction: column; line-height: 1.25; flex: 1; min-width: 0; }
+        .player-name { font-weight: 700; color: #0b2c38; font-size: 1rem; }
+        .player-meta { font-size: 0.72rem; display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; color: #3c6e82; margin-top: 0.2rem; align-items: center; }
+        .badge { background: #deecf2; border-radius: 30px; padding: 0.05rem 0.5rem; font-weight: 600; color: #1b4b5e; display: inline-block; font-size: 0.68rem; letter-spacing: 0.2px; }
+        .badge.atributo { background: #e7f0f5; color: #1b4b5e; }
+        .stars { color: #e6a700; letter-spacing: -1px; font-weight: 700; font-size: 0.8rem; }
+
+        .overall-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2.2rem;
+            height: 2.2rem;
+            border-radius: 50%;
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: white;
+            background: #1b6b86;
+            box-shadow: 0 3px 6px #00000030;
+            flex-shrink: 0;
+        }
+        .overall-badge.ouro { background: linear-gradient(135deg, #d4a017, #b8860b); }
+        .overall-badge.prata { background: linear-gradient(135deg, #9aa5ad, #6b7780); }
+        .overall-badge.bronze { background: linear-gradient(135deg, #b87333, #8b5a2b); }
+        .overall-badge.ferro { background: linear-gradient(135deg, #6b6b6b, #4a4a4a); }
+
+        .overall-badge-sm {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 1.6rem;
+            height: 1.6rem;
+            border-radius: 50%;
+            font-weight: 800;
+            font-size: 0.72rem;
+            color: white;
+            background: #1b6b86;
+            flex-shrink: 0;
+        }
+        .overall-badge-sm.ouro { background: linear-gradient(135deg, #d4a017, #b8860b); }
+        .overall-badge-sm.prata { background: linear-gradient(135deg, #9aa5ad, #6b7780); }
+        .overall-badge-sm.bronze { background: linear-gradient(135deg, #b87333, #8b5a2b); }
+        .overall-badge-sm.ferro { background: linear-gradient(135deg, #6b6b6b, #4a4a4a); }
+
+        .teams-area { margin-top: 2.2rem; }
+        .teams-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem; }
+        .teams-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.3rem; }
+        .team-card {
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 1.2rem 1rem 1.2rem 1.2rem;
+            box-shadow: 0 15px 25px -12px #244b5c40;
+            border: 1px solid #c2dae6;
+            transition: 0.15s;
+        }
+        .team-card h3 { display: flex; align-items: center; justify-content: space-between; font-size: 1.2rem; color: #103f52; margin-bottom: 0.9rem; border-bottom: 2px dashed #b8d3df; padding-bottom: 0.5rem; }
+        .team-stats { font-size: 0.7rem; font-weight: 600; color: #446f80; background: #e7f0f5; padding: 0.2rem 0.6rem; border-radius: 30px; }
+        
+        .team-player { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            padding: 0.4rem 0.2rem; 
+            border-bottom: 1px solid #e2edf2; 
+            font-size: 1rem; 
+            color: #103f52;
+            gap: 0.5rem;
+        }
+        .team-player:last-child { border-bottom: none; }
+        .team-player .name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .team-player .info { display: flex; gap: 0.4rem; font-size: 0.68rem; color: #446f80; align-items: center; }
+
+        /* Quando a classe "hide-details" está ativa, esconde as infos do time */
+        .hide-details .team-player .info { display: none; }
+        .hide-details .team-player { font-weight: 600; } 
+        
+        .empty-message { color: #4a6b78; font-style: italic; padding: 1rem; text-align: center; background: #eef5f9; border-radius: 30px; }
+        
+        /* Resumo do sorteio */
+        .summary-block {
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 1.2rem 1.5rem;
+            box-shadow: 0 15px 25px -12px #244b5c40;
+            border: 1px solid #c2dae6;
+            margin-bottom: 1.5rem;
+        }
+        .summary-block h3 {
+            color: #103f52;
+            font-size: 1.15rem;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 0.8rem;
+        }
+        .summary-item {
+            background: #eef5f9;
+            border-radius: 18px;
+            padding: 0.6rem 0.9rem;
+            font-size: 0.8rem;
+            color: #103f52;
+            border: 1px solid #d3e3ec;
+        }
+        .summary-item .lbl { font-weight: 700; color: #0f4357; display: block; margin-bottom: 0.15rem; }
+        .summary-item .val { font-weight: 600; font-size: 0.95rem; }
+        .summary-warning {
+            margin-top: 0.8rem;
+            background: #fff3d6;
+            border: 1px solid #e6c46a;
+            color: #7a5a13;
+            border-radius: 18px;
+            padding: 0.55rem 0.9rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .summary-ok {
+            margin-top: 0.8rem;
+            background: #dff3e4;
+            border: 1px solid #7fc48f;
+            color: #1a6b3b;
+            border-radius: 18px;
+            padding: 0.55rem 0.9rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .legend { display: flex; flex-wrap: wrap; gap: 1rem 1.8rem; margin-top: 1.5rem; font-size: 0.8rem; color: #1d4e60; background: #d9e9f0a0; padding: 0.8rem 1.5rem; border-radius: 60px; }
+        .legend span::before { content: "●"; margin-right: 0.4rem; font-size: 0.9rem; }
+        .legend .c1::before { color: #9b4d1a; }
+        .legend .c2::before { color: #1a6b3b; }
+        .legend .c3::before { color: #254e9b; }
+        .legend .c4::before { color: #5e2e7a; }
+        
+        footer { margin-top: 1rem; font-size: 0.75rem; color: #4a6b78; text-align: center; }
+
+        /* Área do PDF (invisível na tela) */
+        #pdfArea {
+            display: none;
+            background: white;
+            padding: 2rem;
+            color: black;
+        }
+        .pdf-header { text-align: center; margin-bottom: 2rem; font-size: 1.5rem; color: #0f4357; font-weight: bold; }
+        .pdf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; }
+        .pdf-team { page-break-inside: avoid; }
+        .pdf-team h4 { color: #0f4357; font-size: 1.2rem; margin-bottom: 0.8rem; border-bottom: 2px solid #0f4357; padding-bottom: 0.3rem; }
+        .pdf-team ul { list-style: none; }
+        .pdf-team li { font-size: 1.05rem; padding: 0.4rem 0; border-bottom: 1px solid #eee; color: #222; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+        .pdf-team li .pdf-meta { font-size: 0.75rem; color: #555; font-weight: normal; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>⚽ Sorteador de Times <span>sorteio</span></h1>
+    <div class="subhead">Upload da planilha · equilíbrio de overall · atributos por jogador · <strong>quantidade igualitária</strong></div>
+
+    <!-- Área de upload -->
+    <div class="upload-area" id="uploadArea">
+        <div class="upload-top">
+            <div class="upload-info">
+                <strong>📁 Importar jogadores</strong>
+                <span class="hint">Excel (.xlsx/.xls) ou PDF no padrão abaixo. O <strong>Overall</strong> é calculado automaticamente a partir da média dos atributos.</span>
+                <div class="upload-status" id="uploadStatus"></div>
+            </div>
+            <button class="upload-btn" id="uploadBtn">📤 Escolher arquivo</button>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.pdf" style="display: none;">
+        </div>
+
+        <!-- Exemplo de planilha -->
+        <div class="example-block">
+            <div class="example-header">
+                <h4>📋 Exemplo de planilha (use como base)</h4>
+                <button class="template-btn" id="downloadTemplateBtn">⬇️ Baixar modelo .xlsx</button>
+            </div>
+            <div class="example-table-wrap">
+                <table class="example-table" id="exampleTable">
+                    <thead>
+                        <tr>
+                            <th>Jogador</th>
+                            <th>ID</th>
+                            <th>Finalização</th>
+                            <th>Passe</th>
+                            <th>Drible</th>
+                            <th>Resistência</th>
+                            <th>Marcação</th>
+                            <th>Velocidade</th>
+                            <th>Força</th>
+                            <th>Média</th>
+                            <th>Overall</th>
+                        </tr>
+                    </thead>
+                    <tbody id="exampleTableBody">
+                        <!-- preenchido via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="team-options">
+            <label>Equipes:</label>
+            <div class="team-buttons" id="teamButtons" role="group" aria-label="Quantidade de times">
+                <button class="team-btn" data-teams="2" aria-pressed="false">2</button>
+                <button class="team-btn active" data-teams="3" aria-pressed="true">3</button>
+                <button class="team-btn" data-teams="4" aria-pressed="false">4</button>
+                <button class="team-btn" data-teams="5" aria-pressed="false">5</button>
+            </div>
+        </div>
+        <div class="action-buttons">
+            <button class="secondary" id="selectAllBtn">✅ Todos</button>
+            <button class="secondary" id="clearAllBtn">❌ Limpar</button>
+            <button class="primary" id="sortBtn" disabled>🎲 Sortear Times</button>
+            <button class="resort-btn" id="resortBtn" style="display: none;">🔄 Sortear Novamente</button>
+            <button class="pdf-btn" id="pdfBtn" style="display: none;">📄 Baixar PDF</button>
+        </div>
+    </div>
+
+    <div class="player-grid" id="playerGrid"></div>
+    <div style="margin-bottom: 0.5rem; font-weight: 600; color: #1b6b86;">
+        <span id="selectedCount">0</span> jogadores selecionados
+    </div>
+
+    <div class="teams-area" id="teamsArea">
+        <div class="empty-message">Importe uma planilha e clique em "Sortear Times" para ver a divisão equilibrada.</div>
+    </div>
+
+    <!-- Área oculta para gerar o PDF -->
+    <div id="pdfArea">
+        <div class="pdf-header">⚽ ESCALAÇÃO · SORTEADOR DE TIMES</div>
+        <div class="pdf-grid" id="pdfGrid"></div>
+    </div>
+
+    <div class="legend" id="legend">
+        <!-- preenchida dinamicamente -->
+    </div>
+    <footer>Algoritmo de balanceamento · Sorteador de Times</footer>
+</div>
+
+<script>
+    (function() {
+        // ---------- PESOS DO ALGORITMO (ajustáveis) ----------
+        const W_MEDIA = 10.0;
+        const W_JOVEM = 3.0;
+        const W_VET   = 3.0;
+        const W_CARAC = 2.0;
+        const W_TAM   = 50.0;
+
+        const MAX_ITER = 500;
+        const MAX_STALL = 30;
+
+        // Atributos esperados na planilha (nomes normalizados)
+        const ATRIBUTOS_ESPERADOS = [
+            { chave: "finalizacao", rotulo: "Finalização" },
+            { chave: "passe", rotulo: "Passe" },
+            { chave: "drible", rotulo: "Drible" },
+            { chave: "resistencia", rotulo: "Resistência" },
+            { chave: "marcacao", rotulo: "Marcação" },
+            { chave: "velocidade", rotulo: "Velocidade" },
+            { chave: "forca", rotulo: "Força" }
+        ];
+
+        // Mapeamento de grafias alternativas -> chave interna
+        const ALIAS_ATRIBUTO = {
+            "finalizacao": "finalizacao",
+            "finalizador": "finalizacao",
+            "passe": "passe",
+            "drible": "drible",
+            "driblador": "drible",
+            "resistencia": "resistencia",
+            "marcacao": "marcacao",
+            "marcador": "marcacao",
+            "velocidade": "velocidade",
+            "velocista": "velocidade",
+            "forca": "forca"
+        };
+
+        // Dados de exemplo (espelham a planilha fictícia enviada)
+        const EXAMPLE_DATA = [
+            { jogador: "André", id: 1, finalizacao: 9, passe: 7, drible: 7, resistencia: 6, marcacao: 3, velocidade: 8, forca: 7 },
+            { jogador: "Bruno", id: 2, finalizacao: 6, passe: 9, drible: 7, resistencia: 8, marcacao: 6, velocidade: 6, forca: 6 },
+            { jogador: "Caio", id: 3, finalizacao: 7, passe: 6, drible: 9, resistencia: 7, marcacao: 4, velocidade: 9, forca: 5 },
+            { jogador: "Daniel", id: 4, finalizacao: 5, passe: 7, drible: 5, resistencia: 9, marcacao: 9, velocidade: 6, forca: 8 },
+            { jogador: "Eduardo", id: 5, finalizacao: 8, passe: 6, drible: 6, resistencia: 7, marcacao: 5, velocidade: 8, forca: 9 },
+            { jogador: "Felipe", id: 6, finalizacao: 7, passe: 8, drible: 8, resistencia: 8, marcacao: 5, velocidade: 7, forca: 6 },
+            { jogador: "Gabriel", id: 7, finalizacao: 4, passe: 7, drible: 6, resistencia: 8, marcacao: 9, velocidade: 7, forca: 8 },
+            { jogador: "Henrique", id: 8, finalizacao: 8, passe: 5, drible: 7, resistencia: 6, marcacao: 4, velocidade: 9, forca: 7 },
+            { jogador: "Igor", id: 9, finalizacao: 6, passe: 8, drible: 5, resistencia: 9, marcacao: 8, velocidade: 5, forca: 9 },
+            { jogador: "João", id: 10, finalizacao: 9, passe: 6, drible: 8, resistencia: 7, marcacao: 3, velocidade: 8, forca: 6 },
+            { jogador: "Lucas", id: 11, finalizacao: 5, passe: 9, drible: 7, resistencia: 8, marcacao: 7, velocidade: 6, forca: 5 },
+            { jogador: "Marcos", id: 12, finalizacao: 7, passe: 7, drible: 6, resistencia: 9, marcacao: 8, velocidade: 7, forca: 8 },
+            { jogador: "Natan", id: 13, finalizacao: 8, passe: 8, drible: 9, resistencia: 6, marcacao: 4, velocidade: 9, forca: 6 },
+            { jogador: "Otávio", id: 14, finalizacao: 3, passe: 6, drible: 5, resistencia: 7, marcacao: 9, velocidade: 5, forca: 7 },
+            { jogador: "Pedro", id: 15, finalizacao: 9, passe: 8, drible: 7, resistencia: 7, marcacao: 5, velocidade: 8, forca: 8 },
+            { jogador: "Rafael", id: 16, finalizacao: 6, passe: 7, drible: 9, resistencia: 8, marcacao: 6, velocidade: 9, forca: 5 },
+            { jogador: "Samuel", id: 17, finalizacao: 7, passe: 8, drible: 6, resistencia: 9, marcacao: 9, velocidade: 6, forca: 7 },
+            { jogador: "Thiago", id: 18, finalizacao: 8, passe: 6, drible: 8, resistencia: 7, marcacao: 4, velocidade: 8, forca: 9 },
+            { jogador: "Vinícius", id: 19, finalizacao: 5, passe: 8, drible: 7, resistencia: 8, marcacao: 7, velocidade: 9, forca: 6 },
+            { jogador: "Wesley", id: 20, finalizacao: 7, passe: 7, drible: 5, resistencia: 9, marcacao: 8, velocidade: 7, forca: 9 }
+        ];
+
+        let playersData = [];          // dados carregados da planilha
+        let selectedPlayers = new Set();
+        let numTeams = 3;
+        let hideDetails = false;
+        let atributosAtivos = [];      // chaves carregadas
+
+        const playerGrid = document.getElementById('playerGrid');
+        const selectedCountSpan = document.getElementById('selectedCount');
+        const teamsArea = document.getElementById('teamsArea');
+        const teamButtons = document.querySelectorAll('.team-btn');
+        const selectAllBtn = document.getElementById('selectAllBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const sortBtn = document.getElementById('sortBtn');
+        const resortBtn = document.getElementById('resortBtn');
+        const pdfBtn = document.getElementById('pdfBtn');
+        const pdfGrid = document.getElementById('pdfGrid');
+        const uploadArea = document.getElementById('uploadArea');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const legend = document.getElementById('legend');
+        const exampleTableBody = document.getElementById('exampleTableBody');
+        const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
+
+        // Configura worker do pdf.js
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // ---------- UTILITÁRIOS ----------
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function normalizarTexto(txt) {
+            return String(txt || '')
+                .trim()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/⭐/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function parseNota(valor) {
+            if (valor === null || valor === undefined || valor === '') return null;
+            const n = parseFloat(String(valor).replace(',', '.').replace(/[^\d.-]/g, ''));
+            if (isNaN(n) || n < 0) return null;
+            return n;
+        }
+
+        // ---------- OVERALL (estilo FIFA) ----------
+        // Calcula o overall a partir da média dos atributos.
+        // Escala 0-10 -> 0-99 (estilo FIFA)
+        function calcularOverall(media) {
+            if (media === null || media === undefined || isNaN(media)) return 0;
+            // Arredonda para 1 casa e converte para escala 0-99
+            const overall = Math.round(media * 10);
+            return Math.max(0, Math.min(99, overall));
+        }
+
+        function classeOverall(overall) {
+            if (overall >= 80) return 'ouro';
+            if (overall >= 70) return 'prata';
+            if (overall >= 60) return 'bronze';
+            return 'ferro';
+        }
+
+        function somaEstrelas(team) {
+            return team.reduce((acc, p) => acc + p.overall, 0);
+        }
+
+        function mediaEstrelas(team) {
+            return team.length ? somaEstrelas(team) / team.length : 0;
+        }
+
+        function contarCarac(team, carac) {
+            return team.filter(p => p.atributoPrincipal === carac).length;
+        }
+
+        function contarJovens(team) {
+            return team.filter(p => p.categoria === 'Jovem').length;
+        }
+
+        function desvioPadrao(valores) {
+            if (valores.length === 0) return 0;
+            const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+            const variancia = valores.reduce((a, b) => a + (b - media) ** 2, 0) / valores.length;
+            return Math.sqrt(variancia);
+        }
+
+        // ---------- PARSERS ----------
+        // Cada jogador terá:
+        // { name, categoria, atributos: {finalizacao, passe, ...}, media, overall,
+        //   atributoPrincipal }
+        function montarJogador(nome, categoria, atributosObj, mediaPlanilha) {
+            const vals = {};
+            let soma = 0;
+            let maxVal = -1;
+            let principal = null;
+            ATRIBUTOS_ESPERADOS.forEach(({ chave }) => {
+                const v = parseNota(atributosObj[chave]);
+                vals[chave] = v !== null ? v : 0;
+                if (vals[chave] > maxVal) {
+                    maxVal = vals[chave];
+                    principal = chave;
+                }
+                soma += vals[chave];
+            });
+            if (!principal || maxVal <= 0) return null;
+            // Usa a média da planilha se disponível; senão calcula
+            const mediaFinal = mediaPlanilha !== null && mediaPlanilha !== undefined
+                ? mediaPlanilha
+                : (ATRIBUTOS_ESPERADOS.length ? soma / ATRIBUTOS_ESPERADOS.length : 0);
+            const overall = calcularOverall(mediaFinal);
+            return {
+                name: String(nome).trim(),
+                categoria: (String(categoria || '').toLowerCase().includes('jovem')) ? 'Jovem' : 'Veterano',
+                atributos: vals,
+                media: mediaFinal,
+                overall: overall,
+                atributoPrincipal: principal
+            };
+        }
+
+        function extrairLinhasDeMatriz(matriz) {
+            if (!matriz || matriz.length < 2) return [];
+            // Cabeçalho: primeira linha com >=3 células não vazias
+            let headerIdx = -1;
+            for (let i = 0; i < Math.min(matriz.length, 10); i++) {
+                const row = matriz[i] || [];
+                const naoVazias = row.filter(c => c !== null && c !== undefined && String(c).trim() !== '');
+                if (naoVazias.length >= 3) { headerIdx = i; break; }
+            }
+            if (headerIdx === -1) return [];
+
+            const header = matriz[headerIdx].map(c => normalizarTexto(c));
+            // Encontra índices das colunas
+            const idxNome = header.findIndex(h => h.includes('jogador') || h.includes('nome') || h.includes('atleta'));
+            const idxCategoria = header.findIndex(h => h.includes('categoria') || h.includes('tipo'));
+            const idxMedia = header.findIndex(h => h.includes('media') || h.includes('média'));
+            const idxAtrib = {};
+            ATRIBUTOS_ESPERADOS.forEach(({ chave, rotulo }) => {
+                const alvo = normalizarTexto(rotulo);
+                const idx = header.findIndex(h => h.includes(alvo) || (ALIAS_ATRIBUTO[h] === chave));
+                idxAtrib[chave] = idx;
+            });
+
+            if (idxNome === -1) return [];
+            const temAtrib = Object.values(idxAtrib).some(i => i !== -1);
+            if (!temAtrib) return [];
+
+            const jogadores = [];
+            for (let i = headerIdx + 1; i < matriz.length; i++) {
+                const row = matriz[i] || [];
+                const nome = row[idxNome];
+                if (!nome || String(nome).trim() === '') continue;
+                const nomeNorm = normalizarTexto(nome);
+                if (nomeNorm === 'escala' || nomeNorm.startsWith('escala')) continue;
+                if (nomeNorm.includes('1 a 5') || nomeNorm.includes('estrela')) continue;
+
+                const categoria = idxCategoria !== -1 ? row[idxCategoria] : 'Veterano';
+                const atributosObj = {};
+                ATRIBUTOS_ESPERADOS.forEach(({ chave }) => {
+                    const idx = idxAtrib[chave];
+                    atributosObj[chave] = idx !== -1 ? row[idx] : null;
+                });
+                const mediaPlanilha = idxMedia !== -1 ? parseNota(row[idxMedia]) : null;
+
+                const jogador = montarJogador(nome, categoria, atributosObj, mediaPlanilha);
+                if (jogador) jogadores.push(jogador);
+            }
+            return jogadores;
+        }
+
+        function parseExcel(arquivo) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const primeiraSheet = workbook.SheetNames[0];
+                        const sheet = workbook.Sheets[primeiraSheet];
+                        const matriz = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                        const jogadores = extrairLinhasDeMatriz(matriz);
+                        resolve(jogadores);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(arquivo);
+            });
+        }
+
+        function parsePDF(arquivo) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const typedArray = new Uint8Array(e.target.result);
+                        const pdf = await pdfjsLib.getDocument({ data: typedArray }).promise;
+                        const todasLinhas = [];
+                        for (let p = 1; p <= pdf.numPages; p++) {
+                            const page = await pdf.getPage(p);
+                            const content = await page.getTextContent();
+                            const linhasMap = new Map();
+                            content.items.forEach(item => {
+                                if (!item.str || !item.str.trim()) return;
+                                const y = Math.round(item.transform[5]);
+                                if (!linhasMap.has(y)) linhasMap.set(y, []);
+                                linhasMap.get(y).push({ x: item.transform[4], str: item.str.trim() });
+                            });
+                            const ys = [...linhasMap.keys()].sort((a, b) => b - a);
+                            ys.forEach(y => {
+                                const itens = linhasMap.get(y).sort((a, b) => a.x - b.x);
+                                todasLinhas.push(itens.map(i => i.str));
+                            });
+                        }
+                        const jogadores = extrairLinhasDeMatriz(todasLinhas);
+                        resolve(jogadores);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(arquivo);
+            });
+        }
+
+        // ---------- RENDERIZAÇÃO DOS JOGADORES ----------
+        function renderPlayerList() {
+            playerGrid.innerHTML = '';
+            if (playersData.length === 0) {
+                playerGrid.innerHTML = '<div class="empty-message" style="grid-column: 1/-1;">Nenhum jogador importado. Use o botão acima para carregar uma planilha.</div>';
+                updateSelectedCount();
+                return;
+            }
+            playersData.forEach(player => {
+                const isChecked = selectedPlayers.has(player.name);
+                const safeId = 'chk-' + player.name.replace(/\s+/g, '-').toLowerCase().replace(/[^a-z0-9-]/g, '');
+                const card = document.createElement('div');
+                card.className = 'player-card';
+                const atributosHtml = ATRIBUTOS_ESPERADOS
+                    .filter(({ chave }) => player.atributos[chave] > 0)
+                    .map(({ chave, rotulo }) => `<span class="badge atributo" title="${rotulo}">${rotulo.slice(0,3)} ${player.atributos[chave]}</span>`)
+                    .join('');
+                const cls = classeOverall(player.overall);
+                card.innerHTML = `
+                    <input type="checkbox" id="${safeId}" data-name="${player.name}" ${isChecked ? 'checked' : ''}>
+                    <div class="overall-badge ${cls}" title="Overall">${player.overall}</div>
+                    <div class="player-info">
+                        <label class="player-name" for="${safeId}">${player.name}</label>
+                        <div class="player-meta">
+                            <span class="badge">Média ${player.media.toFixed(2)}</span>
+                        </div>
+                        <div class="player-meta" style="margin-top:0.25rem;">${atributosHtml}</div>
+                    </div>
+                `;
+                card.addEventListener('click', (e) => {
+                    if (e.target.tagName === 'INPUT') return;
+                    const cb = card.querySelector('input[type="checkbox"]');
+                    cb.checked = !cb.checked;
+                    cb.dispatchEvent(new Event('change'));
+                });
+                playerGrid.appendChild(card);
+            });
+
+            playerGrid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const name = e.target.dataset.name;
+                    if (e.target.checked) selectedPlayers.add(name);
+                    else selectedPlayers.delete(name);
+                    updateSelectedCount();
+                });
+            });
+            updateSelectedCount();
+        }
+
+        function updateSelectedCount() {
+            selectedCountSpan.textContent = selectedPlayers.size;
+        }
+
+        function renderLegend() {
+            if (atributosAtivos.length === 0) {
+                legend.innerHTML = '<span style="color:#4a6b78;font-style:italic;">Nenhum atributo carregado.</span>';
+                return;
+            }
+            const cores = ['c1', 'c2', 'c3', 'c4'];
+            legend.innerHTML = atributosAtivos.map((chave, i) => {
+                const rotulo = ATRIBUTOS_ESPERADOS.find(c => c.chave === chave)?.rotulo || chave;
+                return `<span class="${cores[i % 4]}">${rotulo}</span>`;
+            }).join('');
+        }
+
+        // ---------- TABELA DE EXEMPLO ----------
+        function renderExampleTable() {
+            exampleTableBody.innerHTML = '';
+            EXAMPLE_DATA.forEach(row => {
+                const valores = ATRIBUTOS_ESPERADOS.map(a => row[a.chave]);
+                const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+                const overall = calcularOverall(media);
+                const cls = classeOverall(overall);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.jogador}</td>
+                    <td>${row.id}</td>
+                    ${valores.map(v => `<td>${v}</td>`).join('')}
+                    <td>${media.toFixed(2)}</td>
+                    <td><span class="overall-pill ${cls}" style="background: ${getOverallBg(cls)}">${overall}</span></td>
+                `;
+                exampleTableBody.appendChild(tr);
+            });
+        }
+
+        function getOverallBg(cls) {
+            switch (cls) {
+                case 'ouro': return 'linear-gradient(135deg, #d4a017, #b8860b)';
+                case 'prata': return 'linear-gradient(135deg, #9aa5ad, #6b7780)';
+                case 'bronze': return 'linear-gradient(135deg, #b87333, #8b5a2b)';
+                default: return 'linear-gradient(135deg, #6b6b6b, #4a4a4a)';
+            }
+        }
+
+        // ---------- DOWNLOAD DO MODELO .XLSX ----------
+        function baixarModeloXLSX() {
+            if (typeof XLSX === 'undefined') {
+                alert('Biblioteca XLSX não carregou. Verifique sua conexão e recarregue a página.');
+                return;
+            }
+            const header = ['Jogador', 'ID', 'Finalização', 'Passe', 'Drible', 'Resistência', 'Marcação', 'Velocidade', 'Força', 'Média'];
+            const linhas = [header];
+            EXAMPLE_DATA.forEach(row => {
+                const valores = ATRIBUTOS_ESPERADOS.map(a => row[a.chave]);
+                const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+                linhas.push([row.jogador, row.id, ...valores, Number(media.toFixed(2))]);
+            });
+            // Linha de observação no final
+            linhas.push([]);
+            linhas.push(['Escala: 0 a 10 (0 = baixo; 10 = excelente)']);
+
+            const ws = XLSX.utils.aoa_to_sheet(linhas);
+            // Ajusta largura das colunas
+            ws['!cols'] = [
+                { wch: 14 }, { wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
+                { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }
+            ];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Jogadores');
+            XLSX.writeFile(wb, 'modelo_sorteador_de_times.xlsx');
+        }
+
+        // ---------- ETAPA A: PREPARAÇÃO ----------
+        function calcularTamanhosAlvo(total, n) {
+            const base = Math.floor(total / n);
+            const sobra = total % n;
+            return Array.from({ length: n }, (_, i) => base + (i < sobra ? 1 : 0));
+        }
+
+        function calcularMetas(jogadores, n) {
+            const totalJovens = jogadores.filter(p => p.categoria === 'Jovem').length;
+            const totalVets = jogadores.length - totalJovens;
+            const somaTotalEstrelas = jogadores.reduce((acc, p) => acc + p.overall, 0);
+
+            const metasCarac = {};
+            atributosAtivos.forEach(c => {
+                metasCarac[c] = Math.round(jogadores.filter(p => p.atributoPrincipal === c).length / n);
+            });
+
+            return {
+                mediaAlvo: jogadores.length ? somaTotalEstrelas / jogadores.length : 0,
+                metaJovens: Math.round(totalJovens / n),
+                metaVets: Math.round(totalVets / n),
+                metasCarac
+            };
+        }
+
+        // ---------- ETAPA B: DISTRIBUIÇÃO POR CARACTERÍSTICA ----------
+        function distribuirPorCaracteristica(jogadores, n, tamanhos, metas) {
+            const teams = Array.from({ length: n }, () => []);
+
+            const grupos = {};
+            atributosAtivos.forEach(c => { grupos[c] = []; });
+            jogadores.forEach(p => {
+                if (grupos[p.atributoPrincipal]) grupos[p.atributoPrincipal].push(p);
+            });
+
+            const ordemCarac = [...atributosAtivos].sort((a, b) => {
+                const mediaA = grupos[a].reduce((s, p) => s + p.overall, 0) / (grupos[a].length || 1);
+                const mediaB = grupos[b].reduce((s, p) => s + p.overall, 0) / (grupos[b].length || 1);
+                return mediaB - mediaA;
+            });
+
+            ordemCarac.forEach(carac => {
+                const grupo = [...grupos[carac]];
+                grupo.sort((a, b) => b.overall - a.overall);
+
+                grupo.forEach(player => {
+                    let candidatos = [];
+                    for (let i = 0; i < n; i++) {
+                        if (teams[i].length >= tamanhos[i]) continue;
+                        const qtdCarac = contarCarac(teams[i], carac);
+                        if (qtdCarac < metas.metasCarac[carac]) {
+                            candidatos.push({ idx: i, qtdCarac, qtdTotal: teams[i].length, soma: somaEstrelas(teams[i]) });
+                        }
+                    }
+
+                    if (candidatos.length === 0) {
+                        for (let i = 0; i < n; i++) {
+                            if (teams[i].length >= tamanhos[i]) continue;
+                            candidatos.push({
+                                idx: i,
+                                qtdCarac: contarCarac(teams[i], carac),
+                                qtdTotal: teams[i].length,
+                                soma: somaEstrelas(teams[i])
+                            });
+                        }
+                    }
+
+                    if (candidatos.length === 0) return;
+
+                    candidatos.sort((a, b) => {
+                        if (a.qtdCarac !== b.qtdCarac) return a.qtdCarac - b.qtdCarac;
+                        if (a.qtdTotal !== b.qtdTotal) return a.qtdTotal - b.qtdTotal;
+                        if (a.soma !== b.soma) return a.soma - b.soma;
+                        return Math.random() - 0.5;
+                    });
+
+                    teams[candidatos[0].idx].push(player);
+                });
+            });
+
+            return teams;
+        }
+
+        // ---------- ETAPA C: CORREÇÃO DE TAMANHO ----------
+        function corrigirTamanhos(teams, tamanhos) {
+            for (let i = 0; i < teams.length; i++) {
+                while (teams[i].length < tamanhos[i]) {
+                    let origem = -1;
+                    let maxLen = -1;
+                    for (let j = 0; j < teams.length; j++) {
+                        if (j === i) continue;
+                        if (teams[j].length > tamanhos[j] && teams[j].length > maxLen) {
+                            maxLen = teams[j].length;
+                            origem = j;
+                        }
+                    }
+                    if (origem === -1) break;
+
+                    let melhorIdx = 0;
+                    let melhorScore = -Infinity;
+                    teams[origem].forEach((p, idx) => {
+                        const excessoOrigem = contarCarac(teams[origem], p.atributoPrincipal) - 1;
+                        const faltaDestino = (tamanhos[i] - contarCarac(teams[i], p.atributoPrincipal));
+                        const score = excessoOrigem * 2 + faltaDestino;
+                        if (score > melhorScore) {
+                            melhorScore = score;
+                            melhorIdx = idx;
+                        }
+                    });
+                    const [movido] = teams[origem].splice(melhorIdx, 1);
+                    teams[i].push(movido);
+                }
+            }
+        }
+
+        // ---------- ETAPA D: OTIMIZAÇÃO POR TROCAS ----------
+        function calcularCusto(teams, metas) {
+            let custo = 0;
+            teams.forEach(team => {
+                custo += W_MEDIA * Math.abs(mediaEstrelas(team) - metas.mediaAlvo);
+                const jovens = contarJovens(team);
+                const vets = team.length - jovens;
+                custo += W_JOVEM * Math.abs(jovens - metas.metaJovens);
+                custo += W_VET * Math.abs(vets - metas.metaVets);
+                atributosAtivos.forEach(c => {
+                    custo += W_CARAC * Math.abs(contarCarac(team, c) - metas.metasCarac[c]);
+                });
+            });
+            return custo;
+        }
+
+        function calcularCustoComTamanhos(teams, metas, tamanhos) {
+            let custo = calcularCusto(teams, metas);
+            teams.forEach((team, i) => {
+                custo += W_TAM * Math.abs(team.length - tamanhos[i]);
+            });
+            return custo;
+        }
+
+        function swapPermitido(playerA, playerB, teamA, teamB, metas) {
+            if (playerA.atributoPrincipal === playerB.atributoPrincipal) return true;
+            const qtdA_A = contarCarac(teamA, playerA.atributoPrincipal);
+            const qtdA_B = contarCarac(teamA, playerB.atributoPrincipal);
+            const qtdB_A = contarCarac(teamB, playerA.atributoPrincipal);
+            const qtdB_B = contarCarac(teamB, playerB.atributoPrincipal);
+            const metaA = metas.metasCarac[playerA.atributoPrincipal];
+            const metaB = metas.metasCarac[playerB.atributoPrincipal];
+            const antes = Math.abs(qtdA_A - metaA) + Math.abs(qtdA_B - metaB)
+                        + Math.abs(qtdB_A - metaA) + Math.abs(qtdB_B - metaB);
+            const depois = Math.abs((qtdA_A - 1) - metaA) + Math.abs((qtdA_B + 1) - metaB)
+                         + Math.abs((qtdB_A + 1) - metaA) + Math.abs((qtdB_B - 1) - metaB);
+            return depois < antes;
+        }
+
+        function otimizarTrocas(teams, metas, tamanhos) {
+            let iter = 0;
+            let stall = 0;
+            let custoAtual = calcularCustoComTamanhos(teams, metas, tamanhos);
+
+            while (iter < MAX_ITER && stall < MAX_STALL) {
+                iter++;
+                let melhorSwap = null;
+                let melhorCusto = custoAtual;
+
+                for (let i = 0; i < teams.length; i++) {
+                    for (let j = i + 1; j < teams.length; j++) {
+                        for (let aIdx = 0; aIdx < teams[i].length; aIdx++) {
+                            for (let bIdx = 0; bIdx < teams[j].length; bIdx++) {
+                                const playerA = teams[i][aIdx];
+                                const playerB = teams[j][bIdx];
+
+                                if (!swapPermitido(playerA, playerB, teams[i], teams[j], metas)) continue;
+
+                                const tempA = teams[i][aIdx];
+                                const tempB = teams[j][bIdx];
+                                teams[i][aIdx] = tempB;
+                                teams[j][bIdx] = tempA;
+
+                                const novoCusto = calcularCustoComTamanhos(teams, metas, tamanhos);
+
+                                teams[i][aIdx] = tempA;
+                                teams[j][bIdx] = tempB;
+
+                                if (novoCusto < melhorCusto - 0.01) {
+                                    melhorCusto = novoCusto;
+                                    melhorSwap = { i, j, aIdx, bIdx };
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (melhorSwap) {
+                    const { i, j, aIdx, bIdx } = melhorSwap;
+                    const tempA = teams[i][aIdx];
+                    teams[i][aIdx] = teams[j][bIdx];
+                    teams[j][bIdx] = tempA;
+                    custoAtual = melhorCusto;
+                    stall = 0;
+                } else {
+                    stall++;
+                    break;
+                }
+            }
+
+            console.log(`[Otimização] Iterações: ${iter} | Custo final: ${custoAtual.toFixed(4)}`);
+            return teams;
+        }
+
+        // ---------- ETAPA E: RESUMO E VALIDAÇÃO ----------
+        function gerarResumo(teams, metas, tamanhos) {
+            const medias = teams.map(t => mediaEstrelas(t));
+            const desvio = desvioPadrao(medias);
+            const custo = calcularCustoComTamanhos(teams, metas, tamanhos);
+
+            const detalhes = teams.map((team, i) => {
+                const jovens = contarJovens(team);
+                const vets = team.length - jovens;
+                const caracCount = {};
+                atributosAtivos.forEach(c => { caracCount[c] = contarCarac(team, c); });
+                return {
+                    time: i + 1,
+                    tamanho: team.length,
+                    media: mediaEstrelas(team),
+                    jovens,
+                    vets,
+                    caracCount,
+                    soma: somaEstrelas(team)
+                };
+            });
+
+            const caracOk = atributosAtivos.every(c => {
+                const counts = teams.map(t => contarCarac(t, c));
+                return Math.max(...counts) - Math.min(...counts) <= 1;
+            });
+
+            return { medias, desvio, custo, detalhes, caracOk, metas };
+        }
+
+        function renderResumo(resumo) {
+            const div = document.createElement('div');
+            div.className = 'summary-block';
+            const itens = resumo.detalhes.map(d => `
+                <div class="summary-item">
+                    <span class="lbl">Time ${d.time}</span>
+                    <span class="val">Overall médio ${d.media.toFixed(1)} · ${d.tamanho} jog.</span>
+                </div>
+            `).join('');
+
+            const aviso = resumo.desvio > 3.0
+                ? `<div class="summary-warning">⚠️ Times levemente desequilibrados (desvio ${resumo.desvio.toFixed(1)})</div>`
+                : `<div class="summary-ok">✅ Times equilibrados (desvio ${resumo.desvio.toFixed(1)})</div>`;
+
+            const caracAviso = !resumo.caracOk
+                ? `<div class="summary-warning">⚠️ Cotas por atributo principal com diferença &gt; 1 entre times</div>`
+                : '';
+
+            div.innerHTML = `
+                <h3>📊 Resumo do Sorteio</h3>
+                <div class="summary-grid">${itens}</div>
+                ${aviso}
+                ${caracAviso}
+            `;
+            teamsArea.appendChild(div);
+        }
+
+        // ---------- RENDERIZAÇÃO DOS TIMES ----------
+        function renderTeams(teams, resumo) {
+            teamsArea.innerHTML = '';
+            if (!teams || teams.length === 0) {
+                teamsArea.innerHTML = '<div class="empty-message">Nenhum time gerado.</div>';
+                pdfBtn.style.display = 'none';
+                resortBtn.style.display = 'none';
+                return;
+            }
+
+            if (resumo) renderResumo(resumo);
+
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'teams-header';
+
+            const title = document.createElement('h2');
+            title.textContent = 'Times Sorteados';
+            title.style.color = '#0a2e3b';
+            title.style.fontSize = '1.4rem';
+            title.style.fontWeight = '700';
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.className = 'toggle-btn';
+            toggleBtn.id = 'toggleDetailsBtn';
+            toggleBtn.innerHTML = hideDetails ? '👁️‍🗨️ Mostrar Detalhes' : '👁️ Ocultar Detalhes';
+
+            headerDiv.appendChild(title);
+            headerDiv.appendChild(toggleBtn);
+            teamsArea.appendChild(headerDiv);
+
+            const grid = document.createElement('div');
+            grid.className = 'teams-grid';
+            if (hideDetails) grid.classList.add('hide-details');
+
+            teams.forEach((team, index) => {
+                const teamCard = document.createElement('div');
+                teamCard.className = 'team-card';
+
+                const totalEstrelas = somaEstrelas(team);
+                const media = team.length ? (totalEstrelas / team.length).toFixed(1) : '0.0';
+
+                const header = document.createElement('h3');
+                header.innerHTML = `Time ${index + 1} <span class="team-stats">${team.length} jog. · Overall ${media}</span>`;
+                teamCard.appendChild(header);
+
+                team.forEach(player => {
+                    const row = document.createElement('div');
+                    row.className = 'team-player';
+                    const caracRotulo = ATRIBUTOS_ESPERADOS.find(c => c.chave === player.atributoPrincipal)?.rotulo || player.atributoPrincipal;
+                    const cls = classeOverall(player.overall);
+                    row.innerHTML = `
+                        <span class="overall-badge-sm ${cls}" title="Overall">${player.overall}</span>
+                        <span class="name">${player.name}</span>
+                        <span class="info">
+                            <span class="badge atributo">${caracRotulo}</span>
+                        </span>
+                    `;
+                    teamCard.appendChild(row);
+                });
+
+                grid.appendChild(teamCard);
+            });
+
+            teamsArea.appendChild(grid);
+            pdfBtn.style.display = 'inline-flex';
+            resortBtn.style.display = 'inline-flex';
+
+            document.getElementById('toggleDetailsBtn').addEventListener('click', () => {
+                hideDetails = !hideDetails;
+                const gridElement = document.querySelector('.teams-grid');
+                const btn = document.getElementById('toggleDetailsBtn');
+                if (hideDetails) {
+                    gridElement.classList.add('hide-details');
+                    btn.innerHTML = '👁️‍🗨️ Mostrar Detalhes';
+                } else {
+                    gridElement.classList.remove('hide-details');
+                    btn.innerHTML = '👁️ Ocultar Detalhes';
+                }
+            });
+        }
+
+        // ---------- ORQUESTRADOR DO SORTEIO ----------
+        function sortTeams() {
+            try {
+                const selected = playersData.filter(p => selectedPlayers.has(p.name));
+                if (selected.length === 0) {
+                    teamsArea.innerHTML = '<div class="empty-message">Nenhum jogador selecionado.</div>';
+                    pdfBtn.style.display = 'none';
+                    resortBtn.style.display = 'none';
+                    return;
+                }
+
+                const n = numTeams;
+                if (n > selected.length) {
+                    teamsArea.innerHTML = `<div class="empty-message">Jogadores insuficientes para ${n} times.</div>`;
+                    pdfBtn.style.display = 'none';
+                    resortBtn.style.display = 'none';
+                    return;
+                }
+
+                const jogadores = shuffleArray([...selected]);
+                const tamanhos = calcularTamanhosAlvo(jogadores.length, n);
+                const metas = calcularMetas(jogadores, n);
+
+                let teams = distribuirPorCaracteristica(jogadores, n, tamanhos, metas);
+                corrigirTamanhos(teams, tamanhos);
+                teams = otimizarTrocas(teams, metas, tamanhos);
+                teams.forEach(team => team.sort((a, b) => a.name.localeCompare(b.name)));
+
+                const resumo = gerarResumo(teams, metas, tamanhos);
+                console.log('[Resumo detalhado]', resumo);
+
+                renderTeams(teams, resumo);
+                preparePDF(teams);
+            } catch (err) {
+                console.error('Erro no sorteio:', err);
+                teamsArea.innerHTML = '<div class="empty-message">Erro ao sortear. Tente novamente.</div>';
+                pdfBtn.style.display = 'none';
+                resortBtn.style.display = 'none';
+            }
+        }
+
+        // ---------- PDF ----------
+        function preparePDF(teams) {
+            pdfGrid.innerHTML = '';
+            teams.forEach((team, index) => {
+                const div = document.createElement('div');
+                div.className = 'pdf-team';
+                const h4 = document.createElement('h4');
+                h4.textContent = `Time ${index + 1}`;
+                div.appendChild(h4);
+                const ul = document.createElement('ul');
+                team.forEach(player => {
+                    const li = document.createElement('li');
+                    if (hideDetails) {
+                        li.textContent = `${player.name} (${player.overall})`;
+                    } else {
+                        const caracRotulo = ATRIBUTOS_ESPERADOS.find(c => c.chave === player.atributoPrincipal)?.rotulo || player.atributoPrincipal;
+                        li.innerHTML = `
+                            <span>${player.name} · Overall ${player.overall}</span>
+                            <span class="pdf-meta">${caracRotulo}</span>
+                        `;
+                    }
+                    ul.appendChild(li);
+                });
+                div.appendChild(ul);
+                pdfGrid.appendChild(div);
+            });
+        }
+
+        // ---------- HANDLERS DE UPLOAD ----------
+        async function processarArquivo(arquivo) {
+            if (!arquivo) return;
+            uploadStatus.className = 'upload-status loading';
+            uploadStatus.textContent = '⏳ Processando arquivo...';
+
+            try {
+                let jogadores = [];
+                const nome = arquivo.name.toLowerCase();
+                if (nome.endsWith('.xlsx') || nome.endsWith('.xls')) {
+                    jogadores = await parseExcel(arquivo);
+                } else if (nome.endsWith('.pdf')) {
+                    jogadores = await parsePDF(arquivo);
+                } else {
+                    throw new Error('Formato não suportado. Use .xlsx, .xls ou .pdf.');
+                }
+
+                if (!jogadores || jogadores.length === 0) {
+                    throw new Error('Nenhum jogador encontrado. Verifique se a planilha segue o padrão (Jogador | ID | Finalização | Passe | Drible | Resistência | Marcação | Velocidade | Força | Média).');
+                }
+
+                playersData = jogadores;
+                selectedPlayers = new Set(jogadores.map(p => p.name));
+                atributosAtivos = ATRIBUTOS_ESPERADOS
+                    .map(c => c.chave)
+                    .filter(chave => jogadores.some(p => p.atributos[chave] > 0));
+
+                renderPlayerList();
+                renderLegend();
+                sortBtn.disabled = false;
+                pdfBtn.style.display = 'none';
+                resortBtn.style.display = 'none';
+                teamsArea.innerHTML = '<div class="empty-message">Planilha carregada! Clique em "Sortear Times" para ver a divisão equilibrada.</div>';
+
+                uploadStatus.className = 'upload-status';
+                uploadStatus.textContent = `✅ ${jogadores.length} jogador(es) carregado(s) com sucesso.`;
+            } catch (err) {
+                console.error('Erro ao processar arquivo:', err);
+                uploadStatus.className = 'upload-status error';
+                uploadStatus.textContent = `❌ ${err.message || 'Erro ao processar arquivo.'}`;
+            }
+        }
+
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        downloadTemplateBtn.addEventListener('click', baixarModeloXLSX);
+
+        fileInput.addEventListener('change', (e) => {
+            const arquivo = e.target.files && e.target.files[0];
+            if (arquivo) processarArquivo(arquivo);
+            fileInput.value = '';
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            uploadArea.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadArea.classList.add('dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            uploadArea.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadArea.classList.remove('dragover');
+            });
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            const arquivo = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (arquivo) processarArquivo(arquivo);
+        });
+
+        // ---------- OUTROS EVENTOS ----------
+        teamButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                teamButtons.forEach(b => {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                });
+                btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
+                numTeams = parseInt(btn.dataset.teams, 10);
+            });
+        });
+
+        selectAllBtn.addEventListener('click', () => {
+            selectedPlayers = new Set(playersData.map(p => p.name));
+            renderPlayerList();
+        });
+
+        clearAllBtn.addEventListener('click', () => {
+            selectedPlayers.clear();
+            hideDetails = false;
+            renderPlayerList();
+            teamsArea.innerHTML = '<div class="empty-message">Clique em "Sortear Times" para ver a divisão equilibrada.</div>';
+            pdfBtn.style.display = 'none';
+            resortBtn.style.display = 'none';
+        });
+
+        sortBtn.addEventListener('click', sortTeams);
+        resortBtn.addEventListener('click', sortTeams);
+
+        pdfBtn.addEventListener('click', () => {
+            if (typeof html2pdf === 'undefined') {
+                alert('Biblioteca de PDF não carregou. Verifique sua conexão e recarregue a página.');
+                return;
+            }
+            const element = document.getElementById('pdfArea');
+            const opt = {
+                margin:       10,
+                filename:     'sorteador-de-times.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save();
+        });
+
+        // ---------- INICIALIZAÇÃO ----------
+        renderExampleTable();
+        renderPlayerList();
+        renderLegend();
+    })();
+</script>
+</body>
+</html>
